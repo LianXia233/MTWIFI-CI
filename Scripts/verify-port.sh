@@ -142,6 +142,23 @@ else
 	err "缺 $HNAT_DIR"
 fi
 
+# ---- 5a. mtk-offloadd 控制面：源码包 + HNAT 调试节点可写 ----
+OFFLOAD_PKG="$GITHUB_WORKSPACE/mtk-offloadd"
+if [ -f "$OFFLOAD_PKG/Makefile" ] && [ -f "$OFFLOAD_PKG/src/Cargo.toml" ]; then
+	ok "mtk-offloadd 源码包齐备"
+else
+	err "缺 mtk-offloadd 源码包（$OFFLOAD_PKG）"
+fi
+if [ -f "$HNAT_DIR/hnat_debugfs.c" ] && \
+   grep -q 'debugfs_create_file("whnat_interface", 0644' "$HNAT_DIR/hnat_debugfs.c"; then
+	ok "whnat_interface 可写（0644，Rust 控制面可注册 USB/WiFi 外部设备）"
+else
+	err "whnat_interface 仍为 0444 —— mtk-offloadd 无法注册 USB/WiFi 外部设备"
+fi
+grep -qx 'CONFIG_PACKAGE_mtk-offloadd=y' .config \
+	&& ok "mtk-offloadd 已被选中" \
+	|| err "mtk-offloadd 未被选中（CONFIG_PACKAGE_mtk-offloadd 不是 =y）"
+
 # ---- 5. port/kernel 的每一条补丁都必须原样落进 patches-<KVER> ------------
 # 这一步直接验"overlay 真的搬了"，避免白名单/路径写错导致补丁静默丢失。
 PDIR="target/linux/mediatek/patches-$KVER"

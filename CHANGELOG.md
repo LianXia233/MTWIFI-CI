@@ -4,6 +4,9 @@
 
 ### Added
 
+- 新增 `mtk-offloadd`：纯 Rust（std-only）的 USB / Wi-Fi / PPE 硬件加速控制面，负责 sysfs 网卡识别、`hnat/whnat_interface` 注册 USB 蜂窝网卡与 Wi-Fi netdev、USB ethtool offload 配置、WED/WARP 状态汇总及文本/JSON 输出。
+- 新增配套 OpenWrt 包（`mtk-offloadd`）与 procd init、net hotplug、UCI 配置；overlay 放开 `hnat_debugfs.c` 的 `whnat_interface` 创建权限到 0644，使现有 `mtk_ppe_dev_register_hook()` 可由 Rust 控制面调用。
+- 新增 `mtk-offloadd status --json` 与 `apply` / `cleanup` 子命令，替换分散在 shell 里的只读状态脚本。
 - 新增独立的 `mainline/` 构建路线，固定 ImmortalWrt `73bc086a62f951d96e5d7404f04c4d73e141cad2` 与 mt76 `0936617dc529ff9da0385221d3fa6de732231177`。
 - 新增 H5000M MT7992 variant 23 固件配置，以及 AP3000M MT7976 DBDC/MT7981 WO 固件配置。
 - 新增自写 `mt7996` TX-only WED 补丁：保留 TX WED/AMSDU，无 WO 时恢复 CPU RX reorder，并修正 RRO 启动、复位恢复和 RX 统计分支。

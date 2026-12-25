@@ -92,6 +92,26 @@ gh workflow run mainline-mt76.yml --ref main -f device=all
 
 Windows 使用 Git Bash 执行同一命令，`--source` 可传 `/home/...` 或 `//wsl.localhost/<发行版>/home/...`，脚本会重执行到 WSL。构建前请保存源树中的本地 `.config`。
 
+## Rust 硬件加速控制面（mtk-offloadd）
+
+仓库根 `mtk-offloadd/` 提供一个 **std-only Rust 控制面**（无外部 crate 依赖），
+由 CI 复制进 OpenWrt `package/` 并随固件构建：
+
+- **PPE / HNAT**：识别 USB 蜂窝网卡与 Wi-Fi netdev，经 `hnat/whnat_interface`
+  调用现有 `mtk_ppe_dev_register_hook()` 注册/注销外部设备；overlay 同时把
+  `hnat_debugfs.c` 的节点创建权限从 `0444` 放开到 `0644`，并补上
+  `NETDEV_UNREGISTER` 时释放 `wifi_hook_if[]/ext_if[]` 的热拔清理。
+- **USB 加速**：按 sysfs 路径/名称识别 USB netdev，开启 `ethtool -k`
+  暴露且可改的 checksum / TSO / GSO / GRO / VLAN offload。
+- **Wi-Fi 加速**：确保闭源 `mt_wifi` / `mt_wifi7` 的 netdev 出现在 HNAT hook
+  表中，汇总 WED/WARP 模块参数与 debugfs 节点。
+- **CLI**：`mtk-offloadd status [--json]`、`apply`、`cleanup`、`daemon`。
+
+**边界**：这是把原先散落在 shell/hotplug/内核 debugfs 的**控制面**用 Rust
+重写，数据面仍是 `mtkhnat.ko` + `warp`/`mtk_wed` 的 C 驱动；USB 路径仍需要
+CPU 收包/注入，并非 USB 控制器直连 PPE 的零 CPU 旁路。完整的内核数据面
+Rust 重写不在本包范围内，原因见 [`mtk-offloadd/README.md`](mtk-offloadd/README.md)。
+
 ---
 
 ## 📖 项目概览

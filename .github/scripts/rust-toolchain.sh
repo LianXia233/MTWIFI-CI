@@ -110,4 +110,31 @@ print(f"[rust] fm350: cargo/rustc 固定到 {root}")
 PY
 fi
 
+# mtk-offloadd（Rust 卸载控制面）与 fm350 一样直接在包 Makefile 里调 cargo。
+# 必须在 $(eval BuildPackage) 前固定到本次 rustup sysroot，否则 PATH 上被缓存
+# 覆盖的 staging cargo/rustc 会找不到本次 target std（E0463）。
+MTK_OFFLOAD_MK="$PWD/package/mtk-offloadd/Makefile"
+if [ -f "$MTK_OFFLOAD_MK" ]; then
+	python3 - "$MTK_OFFLOAD_MK" "$RUST_ROOT" <<'PYOFF'
+import sys
+path, root = sys.argv[1], sys.argv[2]
+s = open(path, encoding="utf-8").read()
+marker = "# CI-RUST-SYSROOT(mtk-offloadd)"
+if marker in s:
+    print("[rust] mtk-offloadd: 已固定过 sysroot，跳过")
+    raise SystemExit(0)
+anchor = "$(eval $(call BuildPackage,mtk-offloadd))"
+if anchor not in s:
+    raise SystemExit("[rust] mtk-offloadd Makefile 未找到 BuildPackage 锚点")
+block = f"""{marker}
+CARGO := {root}/bin/cargo
+export RUSTC := {root}/bin/rustc
+export RUSTDOC := {root}/bin/rustdoc
+
+"""
+open(path, "w", encoding="utf-8", newline="").write(s.replace(anchor, block + anchor, 1))
+print(f"[rust] mtk-offloadd: cargo/rustc 固定到 {root}")
+PYOFF
+fi
+
 echo "[rust] 已接入 runner 工具链：$RUST_TOOLCHAIN -> $RUST_TARGET"

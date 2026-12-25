@@ -16,6 +16,8 @@ CONFIG_PACKAGE_luci-lua-runtime=y
 CONFIG_PACKAGE_luci-lib-ip=y
 
 # ---- netfilter / 流量分载全家桶（HNAT 的配套依赖面）----
+# Rust 控制面：USB/WiFi 外部设备注册 PPE + USB ethtool offload + 状态汇总
+CONFIG_PACKAGE_mtk-offloadd=y
 CONFIG_PACKAGE_kmod-nf-conntrack=y
 CONFIG_PACKAGE_kmod-nf-nat=y
 CONFIG_PACKAGE_kmod-nf-nat6=y

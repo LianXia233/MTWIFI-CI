@@ -109,6 +109,11 @@ if [ -n "${MANIFEST:-}" ]; then
 	else
 		err "manifest 未含 kmod-mediatek_hnat（$(basename "$MANIFEST")）"
 	fi
+	if grep -q '^mtk-offloadd ' "$MANIFEST"; then
+		ok "manifest 含 mtk-offloadd（Rust 卸载控制面）"
+	else
+		err "manifest 未含 mtk-offloadd"
+	fi
 else
 	err "找不到固件 manifest（bin/targets/*/*/*.manifest）"
 fi
