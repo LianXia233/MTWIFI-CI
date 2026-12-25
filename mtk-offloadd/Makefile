@@ -12,7 +12,7 @@ define Package/mtk-offloadd
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=Rust control plane for MediaTek USB / WiFi / PPE offload
-  DEPENDS:=+kmod-mediatek_hnat +kmod-mtk-offload +ethtool
+  DEPENDS:=+kmod-mediatek_hnat +ethtool
 endef
 
 define Package/mtk-offloadd/description

@@ -15,7 +15,6 @@ PKG_VERSION:=0.1.0
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-2.0-only
 PKG_MAINTAINER:=LianXia233
-PKG_BUILD_DEPENDS:=kmod-mediatek_hnat
 
 include $(INCLUDE_DIR)/package.mk
 
