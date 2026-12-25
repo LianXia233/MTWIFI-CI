@@ -31,7 +31,9 @@ else ifeq ($(ARCH),x86_64)
 else ifeq ($(ARCH),arm)
   RUST_TARGET:=armv7-unknown-linux-musleabihf
 else
-  $(error mtk-offloadd: unsupported ARCH=$(ARCH))
+  # 包元数据扫描（make DUMP=1）阶段 ARCH 为空，不能在这里 $(error)，
+  # 否则该包会从 tmp/.packageinfo 中消失，defconfig 静默丢掉 CONFIG_PACKAGE_mtk-offloadd。
+  RUST_TARGET:=
 endif
 
 CARGO_TARGET_DIR:=$(PKG_BUILD_DIR)/target
@@ -47,6 +49,7 @@ define Build/Prepare
 endef
 
 define Build/Compile
+	@test -n "$(RUST_TARGET)" || { echo "mtk-offloadd: unsupported ARCH=$(ARCH)" >&2; exit 1; }
 	cd $(PKG_BUILD_DIR) && \
 		CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" \
 		RUSTC="$(RUSTC)" RUSTDOC="$(RUSTDOC)" \
