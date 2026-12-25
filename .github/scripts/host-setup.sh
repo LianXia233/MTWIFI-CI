@@ -8,6 +8,17 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
+# GitHub runner 容器没有 systemd；full-upgrade 升级到 php-fpm 等包时
+# postinst 的 invoke-rc.d restart 会因 dbus 不可用直接让 dpkg 失败。
+# policy-rc.d 返回 101 告诉维护脚本不要启动/重启服务。
+if [ ! -x /usr/sbin/policy-rc.d ]; then
+	cat > /usr/sbin/policy-rc.d <<'EOF'
+#!/bin/sh
+exit 101
+EOF
+	chmod +x /usr/sbin/policy-rc.d
+fi
+
 apt-get -yqq purge firefox >/dev/null 2>&1 || true
 apt-get -yqq update
 apt-get -yqq full-upgrade
