@@ -155,9 +155,16 @@ if [ -f "$HNAT_DIR/hnat_debugfs.c" ] && \
 else
 	err "whnat_interface 仍为 0444 —— mtk-offloadd 无法注册 USB/WiFi 外部设备"
 fi
-grep -qx 'CONFIG_PACKAGE_mtk-offloadd=y' .config \
-	&& ok "mtk-offloadd 已被选中" \
-	|| err "mtk-offloadd 未被选中（CONFIG_PACKAGE_mtk-offloadd 不是 =y）"
+if grep -qx 'CONFIG_PACKAGE_mtk-offloadd=y' .config; then
+	ok "mtk-offloadd 已被选中"
+else
+	err "mtk-offloadd 未被选中（CONFIG_PACKAGE_mtk-offloadd 不是 =y）"
+	echo "[port] ---- mtk-offloadd 诊断 ----"
+	grep -n 'mtk-offloadd' tmp/.packageinfo 2>/dev/null | head -20 || true
+	grep -n 'PACKAGE_mtk-offloadd' tmp/.config-package.in 2>/dev/null | head -20 || true
+	grep -n 'mtk-offloadd' .config 2>/dev/null | head -20 || true
+	ls -l logs/package/mtk-offloadd/dump.txt 2>/dev/null && sed -n '1,80p' logs/package/mtk-offloadd/dump.txt || true
+fi
 
 # ---- 5b. kmod-mtk-offload：Rust-for-Linux 内核驱动 ----
 KMOD_OFFLOAD="$GITHUB_WORKSPACE/kmod-mtk-offload"
