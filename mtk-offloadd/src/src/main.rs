@@ -82,7 +82,9 @@ impl Engine {
             };
 
             if ppe_ready && eligible {
-                if !registered.contains(&d.name) {
+                // The Rust kernel chardev does not provide a readable table; keep
+                // our own registration set so we do not re-register every tick.
+                if !registered.contains(&d.name) && !self.registered_by_us.contains(&d.name) {
                     match hnat.register(&d.name) {
                         Ok(()) => {
                             registered.insert(d.name.clone());

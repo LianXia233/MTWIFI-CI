@@ -95,6 +95,7 @@ pub fn print_text(cfg: &Config) {
     println!("ppe_offload={}", u8::from(cfg.ppe_offload));
     println!("ethtool_offloads={}", u8::from(cfg.ethtool_offloads));
     println!("hnat_debugfs={}", cfg.hnat_debugfs);
+    println!("hnat_control={}", hnat.control());
     println!("ppe_available={}", u8::from(hnat.available()));
     println!(
         "hnat_version={}",
@@ -183,11 +184,12 @@ pub fn print_json(cfg: &Config) {
         escape(&cfg.hnat_debugfs)
     ));
     s.push_str(&format!(
-        "  \"ppe\": {{\"available\": {}, \"hnat_version\": {}, \"debugfs\": {}, \"whnat_writable\": {}, \"registered\": {}, \"external\": {}, \"offloaded_conntrack_entries\": {}}},\n",
+        "  \"ppe\": {{\"available\": {}, \"hnat_version\": {}, \"control\": {}, \"debugfs\": {}, \"whnat_writable\": {}, \"registered\": {}, \"external\": {}, \"offloaded_conntrack_entries\": {}}},\n",
         json_bool(hnat.available()),
         hnat.version()
             .map(|v| escape(&v))
             .unwrap_or_else(|| "null".into()),
+        escape(hnat.control()),
         escape(&cfg.hnat_debugfs),
         json_bool(hnat.writable()),
         json_str_list(&reg_list),

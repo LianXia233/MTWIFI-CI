@@ -49,6 +49,21 @@ else
 	err "找不到 mtkhnat.ko（HNAT 驱动没有编出来）"
 fi
 
+# ---- 1b. Rust 内核模块 mtk_offload.ko -----------------------------------
+RKO=$(find "$WRT/build_dir" -name 'mtk_offload.ko' 2>/dev/null | head -n1)
+if [ -n "${RKO:-}" ]; then
+	ok "mtk_offload.ko 存在：${RKO#$WRT/}（$(wc -c < "$RKO") 字节）"
+	if command -v file >/dev/null 2>&1; then
+		RDESC=$(file -b "$RKO")
+		case "$RDESC" in
+			*aarch64*|*ARM*) ok "Rust 内核模块架构：$RDESC" ;;
+			*) err "Rust 内核模块架构异常：$RDESC" ;;
+		esac
+	fi
+else
+	err "找不到 mtk_offload.ko（Rust 内核模块没有编出来）"
+fi
+
 # ---- 2. 模块依赖表 -------------------------------------------------------
 # 6.18 apk 基座不一定在 kernel build_dir 生成 modules.dep；rootfs depmod
 # 结果在 build_dir/target-*/root-*/lib/modules/*/modules.dep。
@@ -86,6 +101,11 @@ if [ -f "$KCONF" ]; then
 			err "内核配置缺 $sym"
 		fi
 	done
+	if grep -qx 'CONFIG_RUST=y' "$KCONF"; then
+		ok "内核配置启用 CONFIG_RUST=y"
+	else
+		err "内核配置缺 CONFIG_RUST=y（Rust 内核模块可能未编入）"
+	fi
 	if [ "$STACK" = legacy ]; then
 		grep -qx 'CONFIG_MEDIATEK_NETSYS_V2=y' "$KCONF" && ok "内核配置：NETSYS V2" \
 			|| err "内核配置缺 CONFIG_MEDIATEK_NETSYS_V2=y"
@@ -113,6 +133,11 @@ if [ -n "${MANIFEST:-}" ]; then
 		ok "manifest 含 mtk-offloadd（Rust 卸载控制面）"
 	else
 		err "manifest 未含 mtk-offloadd"
+	fi
+	if grep -q '^kmod-mtk-offload ' "$MANIFEST"; then
+		ok "manifest 含 kmod-mtk-offload（Rust 内核控制驱动）"
+	else
+		err "manifest 未含 kmod-mtk-offload"
 	fi
 else
 	err "找不到固件 manifest（bin/targets/*/*/*.manifest）"

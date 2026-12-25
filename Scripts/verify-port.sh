@@ -159,6 +159,28 @@ grep -qx 'CONFIG_PACKAGE_mtk-offloadd=y' .config \
 	&& ok "mtk-offloadd 已被选中" \
 	|| err "mtk-offloadd 未被选中（CONFIG_PACKAGE_mtk-offloadd 不是 =y）"
 
+# ---- 5b. kmod-mtk-offload：Rust-for-Linux 内核驱动 ----
+KMOD_OFFLOAD="$GITHUB_WORKSPACE/kmod-mtk-offload"
+if [ -f "$KMOD_OFFLOAD/Makefile" ] && [ -f "$KMOD_OFFLOAD/src/mtk_offload_main.rs" ]; then
+	ok "kmod-mtk-offload 源码包齐备（Rust 内核模块）"
+else
+	err "缺 kmod-mtk-offload 源码包（$KMOD_OFFLOAD）"
+fi
+if grep -q 'EXPORT_SYMBOL(ppe_dev_register_hook)' "$HNAT_DIR/hnat.c" 2>/dev/null && \
+   grep -q 'EXPORT_SYMBOL(ppe_dev_unregister_hook)' "$HNAT_DIR/hnat.c" 2>/dev/null; then
+	ok "mtkhnat.ko 导出 ppe_dev_register_hook / ppe_dev_unregister_hook"
+else
+	err "mtkhnat.ko 缺 ppe_dev_*_hook 导出（Rust 模块 modpost 会 undefined）"
+fi
+for sym in CONFIG_KERNEL_RUST=y CONFIG_RUST_TOOLCHAIN_PREBUILT=y \
+           CONFIG_PACKAGE_kmod-mtk-offload=y; do
+	if grep -qx "$sym" .config; then
+		ok "顶层 .config 含 $sym"
+	else
+		err "顶层 .config 缺 $sym（内核 Rust 或 kmod-mtk-offload 未启用）"
+	fi
+done
+
 # ---- 5. port/kernel 的每一条补丁都必须原样落进 patches-<KVER> ------------
 # 这一步直接验"overlay 真的搬了"，避免白名单/路径写错导致补丁静默丢失。
 PDIR="target/linux/mediatek/patches-$KVER"

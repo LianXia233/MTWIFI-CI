@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! MediaTek HNAT/PPE debugfs control plane.
+//! MediaTek HNAT/PPE control plane.
 //!
-//! Writing `<ifname> 1` to `hnat/whnat_interface` calls
-//! `mtk_ppe_dev_register_hook(dev)`, which inserts any non-builtin netdev
-//! (USB modem netdevs, Wi-Fi netdevs) into the PPE `wifi_hook_if` and `ext_if`
-//! tables. Writing `<ifname> 0` calls the matching unregister hook.
+//! Preferred path: the Rust-for-Linux kernel module `mtk_offload` exposes
+//! `/dev/mtk_offload`; writing `<ifname> 1` or `<ifname> 0` calls the exported
+//! `ppe_dev_register_hook` / `ppe_dev_unregister_hook` pointers inside the
+//! kernel. If the module is not loaded, fall back to the vendor
+//! `hnat/whnat_interface` debugfs node (which calls the same HNAT functions).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -12,20 +13,43 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+pub const DEFAULT_CHARDEV: &str = "/dev/mtk_offload";
+
 #[derive(Clone, Debug)]
 pub struct Hnat {
     dir: PathBuf,
+    chardev: Option<PathBuf>,
 }
 
 impl Hnat {
     pub fn new(dir: &str) -> Self {
+        Self::with_chardev(dir, Some(PathBuf::from(DEFAULT_CHARDEV)))
+    }
+
+    /// Construct with an explicit chardev path; `None` forces debugfs (tests).
+    pub fn with_chardev(dir: &str, chardev: Option<PathBuf>) -> Self {
         Self {
             dir: PathBuf::from(dir),
+            chardev,
+        }
+    }
+
+    fn active_chardev(&self) -> Option<&Path> {
+        self.chardev.as_deref().filter(|p| p.exists())
+    }
+
+    pub fn control(&self) -> &'static str {
+        if self.active_chardev().is_some() {
+            "chardev"
+        } else {
+            "debugfs"
         }
     }
 
     pub fn available(&self) -> bool {
-        self.dir.join("whnat_interface").exists() || self.dir.join("hnat_version").exists()
+        self.active_chardev().is_some()
+            || self.dir.join("whnat_interface").exists()
+            || self.dir.join("hnat_version").exists()
     }
 
     pub fn version(&self) -> Option<String> {
@@ -37,6 +61,9 @@ impl Hnat {
     }
 
     pub fn writable(&self) -> bool {
+        if let Some(dev) = self.active_chardev() {
+            return fs::OpenOptions::new().write(true).open(dev).is_ok();
+        }
         fs::OpenOptions::new()
             .write(true)
             .open(self.whnat_path())
@@ -47,6 +74,15 @@ impl Hnat {
     /// overlay patch changes the creation mode to 0644; this fallback also
     /// handles kernels patched at runtime without the source change.
     pub fn try_enable_write(&self) -> Result<(), String> {
+        if let Some(dev) = self.active_chardev() {
+            if self.writable() {
+                return Ok(());
+            }
+            return Err(format!(
+                "{} 不可写：请检查 mtk_offload 内核模块权限",
+                dev.display()
+            ));
+        }
         let path = self.whnat_path();
         if !path.exists() {
             return Err(format!("{} 不存在", path.display()));
@@ -91,7 +127,10 @@ impl Hnat {
         if name.is_empty() || name.len() >= 16 {
             return Err(format!("非法接口名: {name:?}"));
         }
-        let path = self.whnat_path();
+        let path = match self.active_chardev() {
+            Some(dev) => dev.to_path_buf(),
+            None => self.whnat_path(),
+        };
         let mut file = fs::OpenOptions::new()
             .write(true)
             .open(&path)
@@ -159,7 +198,8 @@ mod tests {
         let node = dir.join("whnat_interface");
         fs::write(&node, "0:rax0\n").unwrap();
         fs::set_permissions(&node, fs::Permissions::from_mode(0o444)).unwrap();
-        let hnat = Hnat::new(dir.to_str().unwrap());
+        let hnat = Hnat::with_chardev(dir.to_str().unwrap(), None);
+        assert_eq!(hnat.control(), "debugfs");
         assert!(hnat.available());
         assert!(!hnat.writable());
         hnat.try_enable_write().unwrap();
@@ -168,6 +208,27 @@ mod tests {
         assert!(text.contains("wwan0 1"));
         hnat.unregister("wwan0").unwrap();
         assert!(fs::read_to_string(&node).unwrap().contains("wwan0 0"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prefers_rust_kernel_chardev_and_writes_command_there() {
+        let dir = std::env::temp_dir().join(format!("mtk-offload-chr-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let deck = dir.join("whnat_interface");
+        fs::write(&deck, "0:rax0\n").unwrap();
+        let chr = dir.join("mtk_offload");
+        fs::write(&chr, "").unwrap();
+        let hnat = Hnat::with_chardev(dir.to_str().unwrap(), Some(chr.clone()));
+        assert_eq!(hnat.control(), "chardev");
+        assert!(hnat.available());
+        assert!(hnat.writable());
+        hnat.register("wwan0").unwrap();
+        assert_eq!(fs::read_to_string(&chr).unwrap(), "wwan0 1\n");
+        assert_eq!(fs::read_to_string(&deck).unwrap(), "0:rax0\n");
+        hnat.unregister("wwan0").unwrap();
+        assert_eq!(fs::read_to_string(&chr).unwrap(), "wwan0 0\n");
         let _ = fs::remove_dir_all(&dir);
     }
 }

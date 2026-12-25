@@ -12,13 +12,14 @@ define Package/mtk-offloadd
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=Rust control plane for MediaTek USB / WiFi / PPE offload
-  DEPENDS:=+kmod-mediatek_hnat +ethtool
+  DEPENDS:=+kmod-mediatek_hnat +kmod-mtk-offload +ethtool
 endef
 
 define Package/mtk-offloadd/description
   Rust (std-only) control plane that discovers MediaTek MT798x netdevs,
   registers USB modem and Wi-Fi netdevs into the HNAT/PPE hardware flow
-  tables through the hnat/whnat_interface debugfs hook, enables the
+  tables through /dev/mtk_offload (Rust kernel module kmod-mtk-offload),
+  falling back to the hnat/whnat_interface debugfs hook; enables the
   device-level offloads exposed by USB netdevs and reports WED/WARP/PPE
   state as text or JSON.
 endef

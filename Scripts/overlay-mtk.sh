@@ -180,6 +180,18 @@ grep -q '^PKG_NAME:=mtk-offloadd$' "$WRT_DIR/package/mtk-offloadd/Makefile" \
 	|| die "mtk-offloadd Makefile 异常"
 note "mtk-offloadd（Rust 卸载控制面）→ package/mtk-offloadd"
 
+# Rust 内核控制驱动：kmod-mtk-offload 在 Linux 6.18 Rust-for-Linux 下编译成
+# mtk_offload.ko，提供 /dev/mtk_offload；写入 `<ifname> 1|0` 调用 mtkhnat.ko
+# 导出的 ppe_dev_register_hook / ppe_dev_unregister_hook，替代用户态写
+# hnat/whnat_interface debugfs。包本体在仓库根 kmod-mtk-offload/。
+KMOD_OFFLOAD_SRC="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}/kmod-mtk-offload"
+[ -d "$KMOD_OFFLOAD_SRC" ] || die "缺 kmod-mtk-offload 源码目录: $KMOD_OFFLOAD_SRC"
+rm -rf "$WRT_DIR/package/kmod-mtk-offload"
+cp -a "$KMOD_OFFLOAD_SRC" "$WRT_DIR/package/kmod-mtk-offload" || die "kmod-mtk-offload 复制失败"
+grep -q '^PKG_NAME:=kmod-mtk-offload$' "$WRT_DIR/package/kmod-mtk-offload/Makefile" \
+	|| die "kmod-mtk-offload Makefile 异常"
+note "kmod-mtk-offload（Rust 内核控制驱动）→ package/kmod-mtk-offload"
+
 # 跨源码包的符号依赖：kmod 的 DEPENDS 只保证运行时顺序，编译期 symvers
 # 需要 PKG_BUILD_DEPENDS 才会生成正确的 build 依赖边。parallel 构建里
 # 否则会出现“先编调用方、后编符号提供者” → modpost undefined。
