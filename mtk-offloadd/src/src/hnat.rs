@@ -201,7 +201,9 @@ mod tests {
         let hnat = Hnat::with_chardev(dir.to_str().unwrap(), None);
         assert_eq!(hnat.control(), "debugfs");
         assert!(hnat.available());
-        assert!(!hnat.writable());
+        // Assert on the mode bits: root (CAP_DAC_OVERRIDE) can open a 0444
+        // node for writing, so `writable()` is only meaningful for plain users.
+        assert_eq!(fs::metadata(&node).unwrap().permissions().mode() & 0o222, 0);
         hnat.try_enable_write().unwrap();
         hnat.register("wwan0").unwrap();
         let text = fs::read_to_string(&node).unwrap();
