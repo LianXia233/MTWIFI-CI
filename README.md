@@ -92,6 +92,30 @@ gh workflow run mainline-mt76.yml --ref main -f device=all
 
 Windows 使用 Git Bash 执行同一命令，`--source` 可传 `/home/...` 或 `//wsl.localhost/<发行版>/home/...`，脚本会重执行到 WSL。构建前请保存源树中的本地 `.config`。
 
+## Rust 内核控制驱动与控制面（kmod-mtk-offload / mtk-offloadd）
+
+仓库根提供两层 Rust 实现，由 CI 接入 OpenWrt 构建：
+
+- **内核控制驱动 `kmod-mtk-offload`**：真正的 Rust-for-Linux 内核模块
+  `mtk_offload.ko`，在 Linux 6.18 下开启 `CONFIG_KERNEL_RUST=y` 编译，注册
+  `/dev/mtk_offload` 杂项设备。写入 `<ifname> 1|0` 会在内核态查找 netdev 并
+  调用 `mtkhnat.ko` 导出的 `ppe_dev_register_hook` / `ppe_dev_unregister_hook`
+  指针，完成 USB 蜂窝网卡与 Wi-Fi netdev 的 PPE 外部设备注册/注销。
+- **Rust 控制面 `mtk-offloadd`**：优先写 `/dev/mtk_offload`，模块未加载时回退
+  `hnat/whnat_interface`；负责识别 USB/Wi-Fi netdev、配置 USB `ethtool` offload、
+  汇总 WED/WARP/PPE 状态。overlay 仍保留 `whnat_interface` 0644 和
+  `NETDEV_UNREGISTER` 热拔清理作为兼容兜底。
+- **工具链**：`Config/common.txt` 开启 `CONFIG_RUST_TOOLCHAIN_PREBUILT=y`
+  （OpenWrt `tools/rust` 安装固定 1.99.1 的 rustc/cargo/rust-src，
+  `tools/bindgen` 生成内核 bindings）与 `CONFIG_BPF_TOOLCHAIN_HOST=y`（复用宿主
+  libclang，避免整套 LLVM 重编）。
+
+**边界**：`mtk_offload.ko` 是**内核控制驱动**，不是 PPE 硬件转发引擎；PPE 流表、
+HNAT FOE、WED/WARP DMA 与闭源 `mt_wifi` / `mt_wifi7` 数据面仍由厂商 C 模块执行。
+USB 路径仍需要 CPU 收包/注入，并非 USB 控制器直连 PPE 的零 CPU 旁路。详见
+[`kmod-mtk-offload/README.md`](kmod-mtk-offload/README.md) 与
+[`mtk-offloadd/README.md`](mtk-offloadd/README.md)。
+
 ---
 
 ## 📖 项目概览

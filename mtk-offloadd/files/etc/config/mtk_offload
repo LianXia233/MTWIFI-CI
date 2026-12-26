@@ -1,0 +1,27 @@
+config mtk-offload 'main'
+	# Master switch. Disabling leaves HNAT/PPE registrations that the driver
+	# itself made (e.g. Wi-Fi) untouched.
+	option enabled '1'
+
+	# USB modem netdevs: register into PPE (ext-device / wifi_hook_if path)
+	# and enable changeable checksum/TSO/GSO/GRO offloads via ethtool.
+	option usb_offload '1'
+	option ethtool_offloads '1'
+
+	# Wi-Fi netdevs: ensure closed mt_wifi/mt_wifi7 netdevs are in the HNAT
+	# hook table (no-op when the driver already registered them).
+	option wifi_offload '1'
+
+	# Hardware PPE flow table registration (hnat/whnat_interface).
+	option ppe_offload '1'
+
+	option poll_interval_ms '1500'
+	option hnat_debugfs '/sys/kernel/debug/hnat'
+
+	# Optional overrides (a list replaces the built-in list):
+	# list usb_prefix 'usb'
+	# list usb_prefix 'wwan'
+	# list usb_prefix 'rndis'
+	# list wifi_prefix 'ra'
+	# list wifi_prefix 'rax'
+	# list wifi_prefix 'wlan'
