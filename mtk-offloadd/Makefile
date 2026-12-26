@@ -65,6 +65,8 @@ define Package/mtk-offloadd/install
 	$(INSTALL_BIN) ./files/etc/init.d/mtk-offloadd $(1)/etc/init.d/mtk-offloadd
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/etc/config/mtk_offload $(1)/etc/config/mtk_offload
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/etc/uci-defaults/99-mtk-offloadd $(1)/etc/uci-defaults/99-mtk-offloadd
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/net
 	$(INSTALL_BIN) ./files/etc/hotplug.d/net/99-mtk-offloadd $(1)/etc/hotplug.d/net/99-mtk-offloadd
 endef
