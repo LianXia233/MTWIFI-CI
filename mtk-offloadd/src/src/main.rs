@@ -56,9 +56,23 @@ impl Engine {
         report.errors.push(msg);
     }
 
+    /// Unregister every netdev this process registered. Registrations made
+    /// by the driver itself are never in `registered_by_us`, so they survive.
+    fn release_owned(&mut self, hnat: &Hnat, why: &str) {
+        for name in self.registered_by_us.clone() {
+            let _ = hnat.unregister(&name);
+            self.registered_by_us.remove(&name);
+            println!("[mtk-offloadd] PPE unregistered ({why}): {name}");
+        }
+    }
+
     fn reconcile(&mut self, cfg: &Config, verbose: bool) -> Report {
         let mut report = Report::default();
         if !cfg.enabled {
+            // Master switch off: stop reconciling, but hand back the PPE
+            // registrations we own instead of leaving them active.
+            let hnat = Hnat::new(&cfg.hnat_debugfs);
+            self.release_owned(&hnat, "disabled");
             return report;
         }
         let hnat = Hnat::new(&cfg.hnat_debugfs);
@@ -252,4 +266,33 @@ fn main() {
         }
     };
     std::process::exit(rc);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabling_releases_only_daemon_owned_registrations() {
+        let dir = std::env::temp_dir().join(format!("mtk-offload-engine-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // `rax0` stands in for a registration the Wi-Fi driver made itself.
+        let node = dir.join("whnat_interface");
+        std::fs::write(&node, "0:rax0\n").unwrap();
+
+        let mut engine = Engine::new();
+        engine.registered_by_us.insert("wwan0".into());
+        let cfg = Config {
+            enabled: false,
+            hnat_debugfs: dir.to_str().unwrap().into(),
+            ..Config::default()
+        };
+
+        let report = engine.reconcile(&cfg, true);
+        assert!(report.errors.is_empty());
+        assert!(engine.registered_by_us.is_empty());
+        assert_eq!(std::fs::read_to_string(&node).unwrap(), "wwan0 0\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
