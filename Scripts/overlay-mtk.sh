@@ -555,6 +555,9 @@ note "hnat_debugfs.c：whnat_interface 0444 → 0644（mtk-offloadd 控制面）
 # g_ppdev/g_wandev，不释放 wifi_hook_if[]/ext_if[] 里保存的 dev 与 ext_entry，
 # 留下悬空指针；而设备注销后 dev_get_by_name() 已找不到它，用户态也没法补救。
 # 在 unregister 事件里调用现成的 mtk_ppe_dev_unregister_hook(dev) 做清理。
+# 注意必须紧跟 case 标签插入：分支尾部（dev_put / } / 空行 / break; /
+# case NETDEV_REGISTER:）是 port/kernel/999-hnat-32-mtk-hnat-rx-ppd.patch 的
+# 上下文，插在 break 前会让该补丁打不上（run 51929790914 即此断点）。
 HNAT_HOOKS="$HNAT_DST/hnat_nf_hook.c"
 [ -f "$HNAT_HOOKS" ] || die "chasey mtk_hnat 缺 hnat_nf_hook.c"
 python3 - "$HNAT_HOOKS" <<'PYHOOK'
@@ -562,21 +565,27 @@ import sys
 path = sys.argv[1]
 s = open(path, encoding="utf-8").read()
 marker = "mtk-offloadd: drop stale HNAT hook entries on hot-unplug"
+label = "case NETDEV_UNREGISTER:"
 if marker not in s:
-    start = s.find("case NETDEV_UNREGISTER:")
+    start = s.find(label)
     if start < 0:
         raise SystemExit("overlay: hnat_nf_hook.c 缺 NETDEV_UNREGISTER")
-    end = s.find("\n\t\tbreak;", start)
-    if end < 0:
-        raise SystemExit("overlay: hnat_nf_hook.c 缺 NETDEV_UNREGISTER break")
+    if label in s[start + 1:]:
+        raise SystemExit("overlay: hnat_nf_hook.c NETDEV_UNREGISTER 不唯一")
+    eol = s.find("\n", start)
     insert = (
         "\n\t\t/* " + marker + " */"
         "\n\t\tmtk_ppe_dev_unregister_hook(dev);"
     )
-    s = s[:end] + insert + s[end:]
+    s = s[:eol] + insert + s[eol:]
     open(path, "w", encoding="utf-8", newline="").write(s)
 if marker not in s:
     raise SystemExit("overlay: hnat_nf_hook.c NETDEV_UNREGISTER 清理注入失败")
+# 兜底：999-hnat-32 按上下文定位，这段尾部必须保持原样相邻，否则在 overlay
+# 阶段就报错，而不是等到内核打补丁才失败。
+tail = "\t\t\tdev_put(dev);\n\t\t}\n\n\t\tbreak;\n\tcase NETDEV_REGISTER:"
+if s.count(tail) != 1:
+    raise SystemExit("overlay: hnat_nf_hook.c NETDEV_UNREGISTER 尾部被改动，与 999-hnat-32 上下文不符")
 PYHOOK
 [ $? -eq 0 ] || die "hnat_nf_hook.c NETDEV_UNREGISTER 清理注入失败"
 note "hnat_nf_hook.c：NETDEV_UNREGISTER → mtk_ppe_dev_unregister_hook（热拔释放）"
