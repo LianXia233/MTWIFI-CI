@@ -4,3 +4,6 @@ build-reports/
 *.orig
 *.rej
 .DS_Store
+
+# Rust build output
+mtk-offloadd/src/target/

@@ -15,7 +15,21 @@ CONFIG_PACKAGE_luci-compat=y
 CONFIG_PACKAGE_luci-lua-runtime=y
 CONFIG_PACKAGE_luci-lib-ip=y
 
+# ---- Linux 6.18 内核 Rust（Rust-for-Linux）----
+# 启用 Rust 需要 OpenWrt 的 USE_RUST_TOOLCHAIN 工具链；选 PREBUILT 由
+# tools/rust 下载并安装固定版本（1.99.1）的 rustc/cargo/rust-src，
+# tools/bindgen 生成内核 bindings。BPF_TOOLCHAIN_HOST 让 bindgen 使用
+# 宿主 libclang（host-setup.sh 已装 clang/libclang-dev），避免整套 LLVM 重编。
+CONFIG_TARGET_OPTIONS=y
+CONFIG_BPF_TOOLCHAIN_HOST=y
+CONFIG_RUST_TOOLCHAINOPTS=y
+CONFIG_RUST_TOOLCHAIN_PREBUILT=y
+CONFIG_KERNEL_RUST=y
+
 # ---- netfilter / 流量分载全家桶（HNAT 的配套依赖面）----
+# Rust 控制面：USB/WiFi 外部设备注册 PPE + USB ethtool offload + 状态汇总
+CONFIG_PACKAGE_mtk-offloadd=y
+CONFIG_PACKAGE_kmod-mtk-offload=y
 CONFIG_PACKAGE_kmod-nf-conntrack=y
 CONFIG_PACKAGE_kmod-nf-nat=y
 CONFIG_PACKAGE_kmod-nf-nat6=y

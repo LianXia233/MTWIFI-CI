@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Fast-path hotplug hook: the daemon polls too, but applying immediately
+# avoids a multi-second gap after a USB modem or Wi-Fi netdev appears.
+[ -x /usr/sbin/mtk-offloadd ] || exit 0
+case "$ACTION" in
+add|remove|up|down)
+	/usr/sbin/mtk-offloadd apply >/dev/null 2>&1 || true
+	;;
+esac
+exit 0

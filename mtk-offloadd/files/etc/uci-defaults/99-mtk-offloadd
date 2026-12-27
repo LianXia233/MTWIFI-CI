@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# First-boot default: enable the procd service. The init script only defines
+# start_service and nothing else in the image enables it, so without this the
+# persistent daemon never starts and only the one-shot hotplug `apply` runs.
+# /etc/init.d/boot runs this once at first boot and deletes it on exit 0.
+
+[ -x /etc/init.d/mtk-offloadd ] && /etc/init.d/mtk-offloadd enable
+
+exit 0
